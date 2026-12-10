@@ -6,10 +6,7 @@ from sqlalchemy.engine import create_engine
 
 from backend.app.core.config import settings
 from backend.app.db.session import Base
-
-# Импорт моделей для регистрации таблиц в Base.metadata
-from backend.app.modules.people.models import Person
-from backend.app.modules.users.models import User, Role, UserRole
+import backend.app.db.model_registry
 
 
 config = context.config

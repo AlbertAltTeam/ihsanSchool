@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.security.tokens import decode_access_token
 from backend.app.db.session import SessionLocal
-from backend.app.modules.users.models import User
+from backend.app.modules.users.models import User, UserRole
+from backend.app.modules.permissions.models import Permission, RolePermission
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -51,3 +52,37 @@ def get_current_user(
         raise credentials_exception
 
     return user
+
+
+def require_permission(permission_code: str):
+    def permission_checker(
+        current_user: Annotated[User, Depends(get_current_user)],
+        db: Annotated[Session, Depends(get_db)],
+    ) -> User:
+        # Бисмиллях. Проверяем разрешение через назначенные пользователю роли.
+        permission_exists = db.scalar(
+            select(Permission.id)
+            .join(
+                RolePermission,
+                RolePermission.permission_id == Permission.id,
+            )
+            .join(
+                UserRole,
+                UserRole.role_id == RolePermission.role_id,
+            )
+            .where(
+                UserRole.user_id == current_user.id,
+                Permission.code == permission_code,
+            )
+            .limit(1)
+        )
+
+        if permission_exists is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Недостаточно прав для выполнения операции",
+            )
+
+        return current_user
+
+    return permission_checker
