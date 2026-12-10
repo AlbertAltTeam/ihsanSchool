@@ -7,6 +7,11 @@ from sqlalchemy.engine import create_engine
 from backend.app.core.config import settings
 from backend.app.db.session import Base
 
+# Импорт моделей для регистрации таблиц в Base.metadata
+from backend.app.modules.people.models import Person
+from backend.app.modules.users.models import User, Role, UserRole
+
+
 config = context.config
 
 if config.config_file_name is not None:
@@ -16,20 +21,8 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    url = settings.DB_PASSWORD
-    from sqlalchemy.engine import URL
-
-    database_url = URL.create(
-        drivername="postgresql+psycopg",
-        username=settings.DB_USER,
-        password=settings.DB_PASSWORD,
-        host=settings.DB_HOST,
-        port=settings.DB_PORT,
-        database=settings.DB_NAME,
-    )
-
     context.configure(
-        url=database_url.render_as_string(hide_password=False),
+        url=settings.DB_URL.render_as_string(hide_password=True),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -40,12 +33,12 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    database_url = create_engine(
+    connectable = create_engine(
         settings.DB_URL,
         poolclass=pool.NullPool,
     )
 
-    with database_url.connect() as connection:
+    with connectable.connect() as connection:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
